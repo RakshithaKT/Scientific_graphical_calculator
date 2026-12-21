@@ -128,6 +128,14 @@ class TestRouting(unittest.TestCase):
                 r = self.d.process(text)
                 self.assertFalse(r.ok); self.assertTrue(r.error)
 
+    def test_bracketed_equation_and_transcendental_solve(self):
+        for q in ("Solve (e^x = 4 - x^2) to three decimal places.", "Solve e^x = 4 - x^2 to three decimal places."):
+            r = self.d.process(q)
+            self.assertTrue(r.ok, r.error)
+            self.assertIn("-1.965", r.answer); self.assertIn("1.058", r.answer)
+        self.assertIn("-1.414, 1.414", self.d.process("solve x^2 = 2 to 3 decimal places").answer)
+        self.assertIn("-2, 2", self.d.process("solve (x^2 = 4)").answer)
+
     def test_angle_mode_words(self):
         self.assertIn("0.5", self.d.process("sin(30) degrees").answer)
         self.assertIn("-0.988", self.d.process("sin(30) radians").answer)

@@ -43,3 +43,9 @@ dist/
 # OS-generated files
 .DS_Store
 Thumbs.db
+
+# build output
+.buildenv/
+build/
+dist/
+build_log.txt

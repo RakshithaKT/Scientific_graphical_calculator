@@ -68,6 +68,8 @@ _AT_RE = re.compile(rf"\b(?:at|about|around)\s+(?:x\s*=\s*)?({_NUM})", re.I)
 _STEP_RE = re.compile(rf"\bstep\s+({_NUM})", re.I)
 _ORDER_RE = re.compile(r"\b(?:order|degree|n\s*=)\s*(\d+)", re.I)
 _LIST_RE = re.compile(r"\[([^\[\]]*)\]")
+_WORDNUM = {w: i for i, w in enumerate("zero one two three four five six seven eight nine ten".split())}
+_DP_RE = re.compile(r"\b(?:to|correct to|up to)\s+(\d+|zero|one|two|three|four|five|six|seven|eight|nine|ten)\s+(?:decimal\s+places?|d\.?p\.?)", re.I)
 _ANGLE_RE = re.compile(r"\b(degrees?|radians?|gradians?|grads?)\b", re.I)
 _TOKEN_RE = re.compile(r"\s+|\d+(?:\.\d+)?(?:[eE][+-]?\d+)?|[^\W\d]\w*|.", re.U)
 _MATH_PUNCT = set("+-*/^=<>()|!%.,√×÷−²³")
@@ -86,14 +88,27 @@ class Extracted:
     at: float | None = None
     step: float | None = None
     order: int | None = None
+    decimals: int | None = None
     lists: list = field(default_factory=list)
     angle: str | None = None
 
 
 def _clean_span(tokens):
     s = "".join(tokens).strip()
-    s = s.rstrip("+-*/^=<>.,×÷−").lstrip("*/^=<>.,×÷")
-    return s.strip()
+    s = s.rstrip("+-*/^=<>.,×÷−").lstrip("*/^=<>.,×÷").strip()
+    while len(s) > 2 and s[0] == "(" and s[-1] == ")" and _wraps_whole(s):   # "(e^x = 4)" -> "e^x = 4"
+        s = s[1:-1].strip()
+    return s
+
+
+def _wraps_whole(s):
+    depth = 0
+    for i, c in enumerate(s):
+        depth += c == "("
+        depth -= c == ")"
+        if depth == 0 and i < len(s) - 1:
+            return False
+    return True
 
 
 FUNC_NAMES = sorted((n for n in ALLOWED_NAMES if len(n) > 1 and n not in
@@ -131,6 +146,7 @@ def split_text(text: str) -> Extracted:
     grab(_AT_RE, lambda m: setattr(ex, "at", int(float(m.group(1))) if float(m.group(1)).is_integer() else float(m.group(1))))
     grab(_STEP_RE, lambda m: setattr(ex, "step", float(m.group(1))))
     grab(_ORDER_RE, lambda m: setattr(ex, "order", int(m.group(1))))
+    grab(_DP_RE, lambda m: setattr(ex, "decimals", _WORDNUM.get(m.group(1).lower()) if not m.group(1).isdigit() else int(m.group(1))))
     while True:                                           # data lists
         m = _LIST_RE.search(work)
         if not m:
@@ -387,6 +403,17 @@ class Decider:
             return _pretty(v)
         return self.sci.format(v)
 
+    @staticmethod
+    def _num(v, dp=None):
+        """Format one solution; `dp` = decimal places requested by the user."""
+        if isinstance(v, sp.Basic):
+            if dp is not None and v.is_real:
+                return f"{float(v):.{dp}f}"
+            return _pretty(v)
+        if isinstance(v, (int, float)) and dp is not None:
+            return f"{v:.{dp}f}"
+        return f"{v:.10g}" if isinstance(v, float) else str(v)
+
     def _sub_ans(self, s):
         return re.sub(r"\bAns\b", f"({self.sci.ans})", s)
 
@@ -518,7 +545,10 @@ class Decider:
             for e in eq:
                 var = "y" if "y" in e and "x" not in e else "x"
                 r = g.solve(e, var)
-                self._say(ctx, f"Solved {e} for {var} with SymPy", f"{e}  ⇒  {var} = " + (", ".join(_pretty(v) for v in r) or "no solution"))
+                numeric = any(isinstance(v, float) for v in r)
+                shown = ", ".join(self._num(v, ctx["ex"].decimals) for v in r) or "no solution"
+                how = "numerically (root scan + Brent) on [%g, %g]" % (g.xmin, g.xmax) if numeric else "with SymPy"
+                self._say(ctx, f"Solved {e} for {var} {how}", f"{e}  ⇒  {var} = {shown}")
 
     def _do_simplify(self, ctx, _):
         for f in self._funcs(ctx):

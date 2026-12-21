@@ -486,7 +486,15 @@ class GraphingCalculator:
             e = parse(l, self.angle_mode) - parse(r, self.angle_mode)
         else:
             e = parse(equation, self.angle_mode)
-        return sp.solve(e, X if var == "x" else sp.Symbol(var))
+        v = X if var == "x" else sp.Symbol(var)
+        try:
+            return sp.solve(e, v)
+        except NotImplementedError:
+            # transcendental mix such as e^x = 4 - x^2: no closed form -> numeric real roots
+            if var != "x":
+                raise GraphError("no closed form; solve numerically for x instead") from None
+            roots = self._roots(_to_np(e), self.xmin, self.xmax)
+            return [float(r) for r in roots]
 
     def solve_numeric(self, expr, lo, hi):
         return self.zeros(expr, lo, hi)
