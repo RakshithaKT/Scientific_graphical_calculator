@@ -1,0 +1,20 @@
+[project]
+name = "calculator"
+version = "0.1.0"
+description = "Offline scientific and graphing calculator"
+readme = "README.md"
+requires-python = ">=3.12"
+# One library per job:
+#   numpy       - arrays, vectorised math, linear algebra, descriptive stats, regression fits
+#   scipy       - integration, root finding, probability distributions & hypothesis tests, constants
+#   sympy       - expression parsing, symbolic calculus / solving
+#   pyqtgraph   - plotting (interactive, offline)
+#   PyQt6       - Qt binding required by pyqtgraph
+dependencies = [
+    "numpy>=2.5.5",
+    "scipy>=1.18.1",
+    "sympy>=1.14.0",
+    "pyqtgraph>=0.14.0",
+    "PyQt6>=6.7",
+    "pytest>=9.2.0",
+]
